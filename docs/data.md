@@ -15,6 +15,14 @@ Each file contains OHLCV bars for one instrument, sorted by date:
 | `close`  | float    | closing price |
 | `volume` | float    | traded volume |
 
+The `date` column format depends on the bar interval:
+
+- daily and above (`1d`, `5d`, `1wk`, `1mo`, `3mo`): `YYYY-MM-DD`
+- intraday (`1m` … `90m`, `1h`): `YYYY-MM-DD HH:MM:SS`
+
+Timestamps are in the exchange's local time, with no timezone attached.
+Reading the file with `pd.read_csv(path, parse_dates=["date"])` handles both formats.
+
 ## Where the data comes from
 
 The engine does not download anything: every member gathers data in advance and places the files in `data/` locally.
@@ -32,3 +40,17 @@ The contents of `data/` are git-ignored. Never commit data files, in particular:
 - **large files**: keep the repository light and document where to get the data instead.
 
 Commit the code that fetches or processes the data, not the data itself.
+
+## Fetching data
+
+Use `fetch_bars` from `bsqf_backtester.data.fetch` to download bars from yfinance into `data/`:
+
+    fetch_bars(ticker="MSFT", start="2025-01-01", end="2026-01-01", interval="1d")
+
+- `start` and `end` are always written as `YYYY-MM-DD`, whatever interval you pick, including intraday ones like `1m` or `1h`.
+- `end` is exclusive: data stops the day before `end`, so `start` must be strictly before `end`.
+- Neither date can be in the future.
+- Intraday intervals only go back a limited time (Yahoo's limits, checked December 2026):
+  - `1m`: last 30 days, at most 7 days per request
+  - `2m`–`90m`: last 60 days
+  - `60m` / `1h`: last 730 days
