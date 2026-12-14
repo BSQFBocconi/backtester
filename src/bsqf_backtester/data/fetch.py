@@ -17,9 +17,11 @@ def is_valid_date(date_to_check):
     parts_today = today_str.split("-")
     parts_check = date_to_check.split("-")
 
-    assert(len(parts_check[0]) == 4) # better to raise something here, so user knows what did wrong
-    assert(len(parts_check[1]) == 2)
-    assert(len(parts_check[2]) == 2)
+    if (len(parts_check) != 3 or
+        len(parts_check[0]) != 4 or
+        len(parts_check[1]) != 2 or
+        len(parts_check[2]) != 2):
+        raise ValueError(f"The date '{date_to_check}' is not valid, should be YYYY-MM-DD!")
 
     # check only using digits inside of the provided date
     if ( not parts_check[0].isdigit() or 
@@ -53,6 +55,7 @@ def is_valid_date(date_to_check):
         elif int(parts_check[i]) > int(parts_today[i]):
             raise ValueError("The date you've put is not valid, the date cannot be in the future!")
 
+
 def valid_start_end(start, end): 
     is_valid_date(start)
     is_valid_date(end)
@@ -79,6 +82,7 @@ def valid_start_end(start, end):
             if int(parts_start[2]) >= int(parts_end[2]):
                 raise ValueError("The start date must be strictly before the end date (end is exclusive)")
     return True 
+
 
 def valid_request_window(interval, start, end):
     """
@@ -110,10 +114,36 @@ def is_valid_interval(interval):
     return True 
 
 
+def validate_ticker(ticker):
+    ticker = ticker.strip().upper()
+    try: 
+        quotes = yf.Search(ticker, max_results=10).quotes
+    except Exception as e: 
+        raise ConnectionError(f"Could not reach Yahoo Finance to check '{ticker}': {e}") from e
+
+    if any(q.get("symbol", "").upper() == ticker for q in quotes):
+        return ticker
+
+    suggestions = [q["symbol"] for q in quotes if q.get("symbol")][:5]
+    hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
+    raise ValueError(f"Ticker '{ticker}' was not found. Please ensure the ticker is valid.{hint}")
+
+
 def fetch_bars(ticker, start, end, interval="1d", data_dir="data"):
+    if not isinstance(ticker, str):
+        raise TypeError("The ticker must be a string!")
+    if not isinstance(start, str):
+        raise TypeError("The start date should be a string!")
+    if not isinstance(end, str):
+        raise TypeError("The end date should be a string!")
+    if not isinstance(interval, str):
+        raise TypeError("The interval should be a string!")
+    if not isinstance(data_dir, (str, Path)):
+        raise TypeError("The data_dir should be a string or a path!")
     valid_start_end(start, end)
     is_valid_interval(interval)
     valid_request_window(interval, start, end)
+    ticker = validate_ticker(ticker)
     data = yf.Ticker(ticker).history(
         start=start,
         end = end, # exclusive 
