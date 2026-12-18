@@ -11,7 +11,7 @@ An event-driven Python backtester: members write a trading strategy in their own
 ## Design principles
 
 - **Event-driven.** The engine moves through history one bar at a time, the way a strategy would run live.
-- **No look-ahead.** At bar *t*, a strategy only sees data up to *t*. Orders placed at bar *t* are filled at the open of bar *t+1*.
+- **No look-ahead.** At bar _t_, a strategy only sees data up to _t_. Orders placed at bar _t_ are filled at the open of bar _t+1_.
 - **Local data.** Data is gathered in advance and stored as files (CSV / Parquet). The engine doesn't download anything.
 - **Simple to use.** Writing a strategy means subclassing one class and implementing one method.
 
@@ -49,14 +49,14 @@ uv run pytest
 
 ### pip → uv cheat sheet
 
-| What you want | pip | uv |
-|---|---|---|
-| Create a virtual env | `python -m venv .venv` + activate | automatic on `uv sync` |
-| Install the project's deps | `pip install -r requirements.txt` | `uv sync` |
-| Add a dependency | `pip install pandas` (then edit requirements by hand) | `uv add pandas` |
-| Add a dev-only dependency | — | `uv add --dev pytest` |
-| Remove a dependency | `pip uninstall pandas` | `uv remove pandas` |
-| Run a script | `python script.py` (with venv active) | `uv run python script.py` |
+| What you want              | pip                                                   | uv                        |
+| -------------------------- | ----------------------------------------------------- | ------------------------- |
+| Create a virtual env       | `python -m venv .venv` + activate                     | automatic on `uv sync`    |
+| Install the project's deps | `pip install -r requirements.txt`                     | `uv sync`                 |
+| Add a dependency           | `pip install pandas` (then edit requirements by hand) | `uv add pandas`           |
+| Add a dev-only dependency  | —                                                     | `uv add --dev pytest`     |
+| Remove a dependency        | `pip uninstall pandas`                                | `uv remove pandas`        |
+| Run a script               | `python script.py` (with venv active)                 | `uv run python script.py` |
 
 `uv add` / `uv remove` update `pyproject.toml` and `uv.lock`. Commit both files.
 
@@ -118,8 +118,9 @@ Modules live in `src/bsqf_backtester/` (`data`, `strategy`, `execution`, `portfo
 ## Roadmap
 
 **v1: core**
-- [ ] CSV / Parquet data loader with schema validation
-- [ ] `Strategy` base class and strategy context (`history`, `position`, `buy`, `sell`)
+
+- [x] CSV / Parquet data loader with schema validation
+- [x] `Strategy` base class and strategy context (`history`, `position`, `buy`, `sell`)
 - [ ] Simulated broker with market orders, filled at next bar open
 - [ ] Commission and slippage models
 - [ ] Portfolio accounting (cash, positions, equity curve, trades)
@@ -129,6 +130,7 @@ Modules live in `src/bsqf_backtester/` (`data`, `strategy`, `execution`, `portfo
 - [ ] Tests for each module
 
 **Later**
+
 - Multiple instruments in one backtest
 - Limit and stop orders
 - Plots / HTML tearsheet

@@ -1,6 +1,5 @@
-from bsqf_backtester.data.fetch import fetch_bars
+from bsqf_backtester import fetch_bars, load_csv
 from pathlib import Path
-import pandas as pd 
 
 ticker = "MSFT"
 start = "2025-01-01" # both start and end should follow the schema YYYY-MM-DD
@@ -9,7 +8,7 @@ interval = "1d" # the intervals available are: 1m, 2m, 5m, 15m, 30m, 60m, 90m, 1
 
 data_dir = fetch_bars(ticker=ticker, start=start, end=end, interval=interval)
 
-bars = pd.read_csv(data_dir)
+bars = load_csv(data_dir)
 
 print(bars.head())
 

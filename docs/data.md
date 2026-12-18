@@ -21,7 +21,7 @@ The `date` column format depends on the bar interval:
 - intraday (`1m` … `90m`, `1h`): `YYYY-MM-DD HH:MM:SS`
 
 Timestamps are in the exchange's local time, with no timezone attached.
-Reading the file with `pd.read_csv(path, parse_dates=["date"])` handles both formats.
+Load the files with `load_csv` or `load_parquet` (see [Loading data](#loading-data)), which also check that they follow this format.
 
 ## Where the data comes from
 
@@ -57,7 +57,7 @@ Use `fetch_bars` from `bsqf_backtester.data.fetch` to download bars from yfinanc
 
 ## Bring your own data
 
-Files downloaded with `fetch_bars` are already in the format above. For any other CSV (Excel, Bloomberg or university database exports), use `clean_csv` from `bsqf_backtester.data.clean` to convert it:
+Files downloaded with `fetch_bars` are already in the format above. For any other CSV (Excel, Bloomberg or university database exports), use `clean_csv` from `bsqf_backtester.data.clean` to convert it (for Parquet files, see [Parquet files](#parquet-files)):
 
     clean_csv("downloads/aapl_raw.csv", "data/AAPL.csv")
 
@@ -68,7 +68,7 @@ It reads the first file, saves the cleaned version in the second, and returns th
 | argument      | default        | description                                                  |
 | ------------- | -------------- | ------------------------------------------------------------ |
 | `path`        | required       | file to clean                                                |
-| `out_path`    | required       | where to save the cleaned file, must be different from `path` |
+| `out_path`    | required       | where to save the cleaned file, must be different from `path` and end with `.csv` |
 | `decimal`     | `"."`          | decimal separator                                            |
 | `separator`   | `","`          | character between the columns                                |
 | `thousands`   | `None`         | thousands separator, if the numbers have one                 |
@@ -128,16 +128,81 @@ Everything that was changed is printed. For example:
     The following changes have been applied:
     The column's name Close was changed to close!
     The column Adj Close was removed as it is not one of the permitted columns!
-    5 date(s) were converted to the format YYYY-MM-DD
+    5 date(s) are not in the format YYYY-MM-DD, they were converted
     'volume' has 1 missing value(s)
     Removed 1 rows with missing values
     1 row(s) with high below low: ['2024-01-09']
     Removed 1 row(s) with impossible values
-    1 row(s) removed, due to having a duplicate date!
+    1 row(s) with a duplicate date (an earlier row has the same date): ['2024-01-08'], they were removed
     The rows were sorted by date, from oldest to newest
 
 If nothing had to be changed, nothing is printed.
 
+### Parquet files
+
+For Parquet files use `clean_parquet`, which does the same steps and saves the result as Parquet:
+
+    clean_parquet("downloads/aapl_raw.parquet", "data/AAPL.parquet")
+
+| argument      | default    | description                                                       |
+| ------------- | ---------- | ----------------------------------------------------------------- |
+| `path`        | required   | file to clean                                                     |
+| `out_path`    | required   | where to save the cleaned file, must be different from `path` and end with `.parquet` |
+| `date_format` | year first | only needed if the dates are stored as text in another format     |
+
+There is no `decimal`, `separator` or `thousands`: Parquet stores numbers as numbers, so they can't be misread. Two things are specific to Parquet:
+
+- if the dates were saved as the index (for example a yfinance dataset saved with `to_parquet()`), they are moved back to a `date` column
+- dates saved with a timezone have it removed, and the local time is kept, as for a CSV
+
 ### What it does not check
 
-`clean_csv` does not look for values that are suspicious but possible: outliers (a price that jumps and comes straight back), gaps in the dates, and stock splits that were not adjusted for. Check for these yourself before running a backtest: an unadjusted 2:1 split, for example, looks like a 50% loss in one bar.
+`clean_csv` and `clean_parquet` do not look for values that are suspicious but possible: outliers (a price that jumps and comes straight back), gaps in the dates, and stock splits that were not adjusted for. Check for these yourself before running a backtest: an unadjusted 2:1 split, for example, looks like a 50% loss in one bar.
+
+## Loading data
+
+Use `load_csv` or `load_parquet` to read a file into the format the engine works with:
+
+    from bsqf_backtester import fetch_bars, clean_csv, load_csv
+
+    # yfinance data
+    path = fetch_bars("MSFT", "2025-01-01", "2026-01-01")
+    data = load_csv(path)
+
+    # your own file: clean it once, then load it whenever you need it
+    clean_csv("downloads/eni_raw.csv", "data/ENI.csv", decimal=",", separator=";", thousands=".", date_format="%d/%m/%Y")
+    data = load_csv("data/ENI.csv")
+
+Both return a `pandas.DataFrame` with:
+
+- the columns `date, open, high, low, close, volume`, in this order. Any other column in the file is ignored
+- `date` as a datetime with no timezone, the other columns as floats
+- the rows sorted from oldest to newest, one row per bar
+- the index `0, 1, 2, ...` (`date` is a normal column, not the index)
+
+### Loading never cleans
+
+The file is checked, never changed. Files saved by `fetch_bars`, `clean_csv` or `clean_parquet` always pass: the checks are the same ones `clean_csv` uses to decide what to fix. If something is wrong, a single error lists every problem found and says what to do:
+
+    data/AAPL.csv has the following problems:
+    1 value(s) in 'volume' are not valid numbers: ['abc']
+    'volume' has 1 missing value(s)
+    1 row(s) with a price that is zero or negative: ['2024-01-05']
+    1 row(s) with a duplicate date (an earlier row has the same date): ['2024-01-05']
+    The rows are not sorted by date, from oldest to newest
+    Run clean_csv on the file first, then load the cleaned one
+
+| problem                                                                   | error                                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| the file doesn't exist                                                    | `FileNotFoundError` with the full path                                 |
+| the path is a folder                                                      | `IsADirectoryError`                                                    |
+| wrong extension                                                           | `ValueError`, suggesting `load_csv` or `load_parquet` if one fits      |
+| empty file, or no rows                                                    | `ValueError`                                                           |
+| column names with different capitalisation or extra spaces                | `ValueError`: clean the file                                           |
+| a required column is missing                                              | `ValueError` naming it: rename or add it in the file                   |
+| a CSV read as a single column                                             | `ValueError`: the separator is not `,`, use `clean_csv` with `separator` |
+| numbers or dates that can't be read, dates with a timezone or not written as `YYYY-MM-DD` | `ValueError`: clean the file. If no date can be read, it also suggests `date_format` |
+| missing or [impossible](#what-it-does) values                             | `ValueError`: clean the file                                           |
+| duplicate dates, or rows not sorted                                       | `ValueError`: clean the file                                           |
+
+"Clean the file" means `clean_csv` for a CSV and `clean_parquet` for a Parquet file. Like the cleaning functions, the loaders don't look for values that are suspicious but possible (see [What it does not check](#what-it-does-not-check)).

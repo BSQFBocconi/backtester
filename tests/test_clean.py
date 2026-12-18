@@ -1,7 +1,8 @@
 import pandas as pd
 import pytest
 
-from bsqf_backtester.data.clean import clean_csv, convert_to_float, remove_duplicates, remove_impossible, valid_dates
+from bsqf_backtester.data.clean import (clean_csv, clean_parquet, convert_to_float, remove_duplicates, remove_impossible,
+                                       valid_dates)
 
 NUMBERS = ["open", "high", "low", "close", "volume"]
 
@@ -229,3 +230,80 @@ def test_original_file_cannot_be_overwritten(tmp_path):
     with pytest.raises(ValueError, match="out_path"):
         clean_csv(raw, raw)
     assert raw.read_text() == text
+
+def test_csv_out_path_must_end_with_csv(tmp_path):
+    raw = tmp_path / "raw.csv"
+    raw.write_text(HEADER + "2024-01-05,1,3,1,2,100\n")
+    with pytest.raises(ValueError, match=r"\.csv"):
+        clean_csv(raw, tmp_path / "clean.txt")
+
+
+# --- clean_parquet --------------------------------------------------------
+
+def bars(**columns):
+    """Two correct bars, unless some of the columns are changed or added."""
+    data = {"date": pd.to_datetime(["2024-01-05", "2024-01-08"]), "open": [1.0, 2.0], "high": [3.0, 4.0],
+            "low": [1.0, 2.0], "close": [2.0, 3.0], "volume": [100.0, 200.0]}
+    data.update(columns)
+    return pd.DataFrame(data)
+
+@pytest.fixture
+def clean_frame(tmp_path):
+    """Save the dataset as parquet, clean it, and read the saved file back."""
+    def run(df, index=False, **options):
+        raw = tmp_path / "raw.parquet"
+        df.to_parquet(raw, index=index)
+        before = raw.read_bytes()
+        out = clean_parquet(raw, tmp_path / "data" / "clean.parquet", **options)
+        assert raw.read_bytes() == before                   # the original is never changed
+        return pd.read_parquet(out)
+    return run
+
+def test_clean_parquet_is_saved_without_messages(clean_frame, capsys):
+    df = clean_frame(bars())
+    assert df.columns.tolist() == ["date"] + NUMBERS
+    assert df["date"].tolist() == [pd.Timestamp("2024-01-05"), pd.Timestamp("2024-01-08")]
+    assert (df[NUMBERS].dtypes == float).all()
+    assert capsys.readouterr().out == ""
+
+def test_parquet_columns_and_rows_are_fixed(clean_frame, capsys):
+    raw = bars(dividends=[0.0, 0.0]).rename(columns={"close": " Close", "date": "Date"})
+    raw = pd.concat([raw, raw.iloc[[0]]])                   # a duplicate date
+    raw.loc[raw.index[1], "low"] = -1.0                     # an impossible row
+    df = clean_frame(raw.iloc[::-1])                        # newest first
+    assert df.columns.tolist() == ["date"] + NUMBERS
+    assert df["date"].tolist() == [pd.Timestamp("2024-01-05")]
+    printed = capsys.readouterr().out
+    for change in ["dividends", "Close", "impossible", "duplicate date"]:
+        assert change in printed
+
+def test_parquet_timezone_is_removed_and_local_time_kept(clean_frame, capsys):
+    dates = pd.to_datetime(["2024-01-05 09:30", "2024-07-05 09:30"]).tz_localize("America/New_York")
+    df = clean_frame(bars(date=dates))
+    assert df["date"].tolist() == [pd.Timestamp("2024-01-05 09:30"), pd.Timestamp("2024-07-05 09:30")]
+    assert "timezone" in capsys.readouterr().out
+
+def test_parquet_dates_stored_as_text_use_date_format(clean_frame):
+    df = clean_frame(bars(date=["05/01/2024", "08/01/2024"]), date_format="%d/%m/%Y")
+    assert df["date"].tolist() == [pd.Timestamp("2024-01-05"), pd.Timestamp("2024-01-08")]
+
+@pytest.mark.parametrize("name", ["date", "Date"])
+def test_parquet_dates_in_the_index_become_a_column(clean_frame, capsys, name):
+    df = clean_frame(bars().set_index("date").rename_axis(name), index=True)
+    assert df.columns.tolist() == ["date"] + NUMBERS
+    assert df["date"].tolist() == [pd.Timestamp("2024-01-05"), pd.Timestamp("2024-01-08")]
+    assert "index" in capsys.readouterr().out
+
+@pytest.mark.parametrize("out_name, match", [("raw.parquet", "overwritten"), ("clean.csv", r"\.parquet")])
+def test_parquet_out_path_is_checked(tmp_path, out_name, match):
+    raw = tmp_path / "raw.parquet"
+    bars().to_parquet(raw, index=False)
+    before = raw.read_bytes()
+    with pytest.raises(ValueError, match=match):
+        clean_parquet(raw, tmp_path / out_name)
+    assert raw.read_bytes() == before
+
+def test_parquet_without_valid_rows_raises(clean_frame, tmp_path):
+    with pytest.raises(ValueError, match="No valid rows left"):
+        clean_frame(bars(close=[-1.0, -1.0]))
+    assert not (tmp_path / "data").exists()
