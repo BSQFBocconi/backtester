@@ -4,7 +4,7 @@
 |---|---|
 | [architecture.md](architecture.md) | Event loop, modules and repository layout |
 | [data.md](data.md) | Data format, data sources, cleaning your own files, loading them, and what must not be committed |
-| [execution.md](execution.md) | Commission model (fill rules and slippage to come) |
+| [execution.md](execution.md) | Commission and slippage models (fill rules to come) |
 
 Planned as the modules are implemented:
 

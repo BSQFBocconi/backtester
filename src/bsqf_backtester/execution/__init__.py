@@ -5,4 +5,6 @@ Turns orders placed by the strategy into fills: decides the fill price
 or positions; that is the portfolio's job.
 """
 
-from .costs import Commission
+from .costs import Commission, Slippage
+
+__all__ = [Commission, Slippage]
