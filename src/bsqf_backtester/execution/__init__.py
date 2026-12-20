@@ -6,3 +6,4 @@ or positions; that is the portfolio's job.
 """
 
 from .costs import Commission
+from .order import Order
