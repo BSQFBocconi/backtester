@@ -12,6 +12,7 @@ An event-driven Python backtester: members write a trading strategy in their own
 
 - **Event-driven.** The engine moves through history one bar at a time, the way a strategy would run live.
 - **No look-ahead.** At bar _t_, a strategy only sees data up to _t_. Orders placed at bar _t_ are filled at the open of bar _t+1_.
+- **No leverage, no shorting.** Orders must be covered by the cash or shares you hold, in whole shares. See the [trading rules](docs/execution.md#trading-rules).
 - **Local data.** Data is gathered in advance and stored as files (CSV / Parquet). The engine doesn't download anything.
 - **Simple to use.** Writing a strategy means subclassing one class and implementing one method.
 

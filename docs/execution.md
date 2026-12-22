@@ -1,5 +1,16 @@
 # Execution
 
+## Trading rules
+
+- No leverage: you cannot buy with more cash than you have available.
+- No short selling: you can only sell shares that you hold.
+- No fractional shares: sizes are whole numbers.
+- Cash is checked when the order is filled, not when it's placed.
+- The cash check includes commissions and slippage.
+- When there are several orders on the same bar, the orders are filled in FIFO order: oldest first, and cash and position are updated before the next order is checked.
+- When an order is rejected, it is removed from the open orders and logged with the reason.
+- No partial fills: if cash covers only part of an order, the full order is rejected.
+
 ## Commission
 
 `Commission` computes the fee charged on one fill (one executed buy or sell order). Import it from the package:
@@ -14,11 +25,11 @@ The fee is a percentage of the traded value (`size * price`) plus a flat amount 
 
 ### Arguments and units
 
-| argument  | default | unit                        | description                                                   |
-| --------- | ------- | --------------------------- | ------------------------------------------------------------- |
-| `bps`     | `0.0`   | basis points (1 bp = 0.01%) | share of the traded value: `bps=5` on €10,000 costs €5         |
-| `fixed`   | `0.0`   | currency per fill           | flat fee added to every fill, whatever its size               |
-| `minimum` | `0.0`   | currency per fill           | lowest fee charged on a fill, applied to the whole fee        |
+| argument  | default | unit                        | description                                            |
+| --------- | ------- | --------------------------- | ------------------------------------------------------ |
+| `bps`     | `0.0`   | basis points (1 bp = 0.01%) | share of the traded value: `bps=5` on €10,000 costs €5 |
+| `fixed`   | `0.0`   | currency per fill           | flat fee added to every fill, whatever its size        |
+| `minimum` | `0.0`   | currency per fill           | lowest fee charged on a fill, applied to the whole fee |
 
 All three must be numbers `>= 0`, otherwise `ValueError` is raised. `Commission()` with no arguments charges nothing, and is the default.
 
@@ -45,10 +56,10 @@ Different fees for buys and sells, tiered fees and taxes (e.g. stamp duty) are n
 
 Slippage always moves the price **against the trader**:
 
-| side   | price after slippage             |                        |
-| ------ | -------------------------------- | ---------------------- |
-| `buy`  | `price * (1 + bps / 10_000)`     | you pay more           |
-| `sell` | `price * (1 - bps / 10_000)`     | you receive less       |
+| side   | price after slippage         |                  |
+| ------ | ---------------------------- | ---------------- |
+| `buy`  | `price * (1 + bps / 10_000)` | you pay more     |
+| `sell` | `price * (1 - bps / 10_000)` | you receive less |
 
 ### Arguments and units
 
