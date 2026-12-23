@@ -6,6 +6,8 @@ from .data import fetch_bars, clean_csv, clean_parquet, load_csv, load_parquet
 
 from .execution import Commission, Slippage
 
+from .portfolio import Portfolio
+
 __all__ = ["Strategy", "StrategyContext", 
            "fetch_bars", "clean_csv", 
            "clean_parquet", "load_csv", 
