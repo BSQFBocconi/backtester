@@ -13,4 +13,5 @@ __all__ = ["Strategy", "StrategyContext",
            "clean_parquet", "load_csv", 
            "load_parquet", "Commission",
            "Slippage", "Fill",
-           "Rejection", "Broker"]
+           "Rejection", "Broker",
+           "Portfolio"]

@@ -164,7 +164,7 @@ Then the trading rules are checked. Cash and position are updated after each fil
 - of two buys on the same bar, the second can be rejected because the first used the cash;
 - a sell placed after a buy can use the shares that buy just bought (a sell placed before it can't).
 
-These running cash and position values stay inside `execute`: they are not returned. Applying the fills to cash, positions and the trade log is the portfolio's job.
+These running cash and position values stay inside `execute`: they are not returned. Applying the fills to cash and positions is the [portfolio](portfolio.md)'s job.
 
 ### Worked example
 

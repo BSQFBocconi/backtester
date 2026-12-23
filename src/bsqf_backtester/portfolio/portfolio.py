@@ -12,14 +12,6 @@ class Portfolio:
 
     cash: starting cash, in the price data's currency. Must be a number > 0.
 
-    Example:
-        portfolio = Portfolio(cash=100_000)
-        portfolio.apply(fill)                   # buy 100 at 100.10, commission 6.005
-        portfolio.mark(index=1, date=date, close=101)
-        portfolio.cash      # 89_983.995
-        portfolio.position  # 100
-        portfolio.equity    # 89_983.995 + 100 * 101 = 100_083.995
-
     Raises TypeError if cash is not a number, ValueError if cash <= 0.
     """
 
