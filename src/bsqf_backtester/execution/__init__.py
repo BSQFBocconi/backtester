@@ -6,5 +6,7 @@ or positions; that is the portfolio's job.
 """
 
 from .costs import Commission, Slippage
+from .fill import Rejection, Fill
+from .broker import Broker
 
-__all__ = [Commission, Slippage]
+__all__ = ["Commission", "Slippage", "Rejection", "Fill", "Broker"]

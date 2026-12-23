@@ -10,6 +10,7 @@
 - When there are several orders on the same bar, the orders are filled in FIFO order: oldest first, and cash and position are updated before the next order is checked.
 - When an order is rejected, it is removed from the open orders and logged with the reason.
 - No partial fills: if cash covers only part of an order, the full order is rejected.
+- A sell is rejected if its commission would push cash below zero.
 
 ## Commission
 
