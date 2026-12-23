@@ -1,5 +1,6 @@
 """The ``StrategyContext`` passed to ``Strategy.on_bar`` on every bar."""
 
+import numbers
 from collections.abc import Iterable
 
 import numpy as np
@@ -72,7 +73,8 @@ class StrategyContext:
         """
         if field not in FIELDS:
             raise ValueError(f"unknown field {field!r}, expected one of {FIELDS}")
-        if not isinstance(n, int) or n < 1:
+        # Same rule as an order's size: NumPy integers are fine, bools are not.
+        if isinstance(n, bool) or not isinstance(n, numbers.Integral) or n < 1:
             raise ValueError(f"n must be a positive whole number, got {n!r}")
 
         start = max(0, self._index - n + 1)
@@ -137,5 +139,6 @@ class StrategyContext:
                 cancelled, or never placed).
         """
         if order not in self._open_orders:
-            raise ValueError(f"order {order.id} is not open, so it can't be cancelled")
+            # repr, not order.id: the argument may not be an Order at all (None).
+            raise ValueError(f"{order!r} is not an open order, so it can't be cancelled")
         self._open_orders.remove(order)

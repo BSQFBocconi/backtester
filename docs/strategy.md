@@ -57,6 +57,8 @@ Several orders on the same bar are allowed. Each call returns an `Order` (in `bs
 
 `buy` and `sell` raise `ValueError` if `size` is not a positive whole number (`0`, `-5`, `1.5`, `"100"`, `True`) or if `limit` is given and is not a positive price (`0`, `-10`, `nan`, `"150"`, `True`).
 
+NumPy numbers are accepted, since `ctx.history` returns NumPy arrays: `ctx.buy(size=(closes > 100).sum())` (an `np.int64`) and `limit=np.float32(150.0)` both work. They are stored as a plain `int` and `float`.
+
 They do **not** check whether you have enough cash, whether you are selling more shares than you hold, or anything else about what is allowed. Those trading rules are applied by the broker when the order is filled, so `ctx.sell(size=500)` while holding 100 shares is accepted and queued.
 
 ## Seeing and cancelling orders

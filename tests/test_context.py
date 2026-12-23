@@ -75,7 +75,7 @@ def test_invalid_field_raises_value_error(data):
         ctx.history("price", 3)
 
 
-@pytest.mark.parametrize("n", [0, -3, 2.5])
+@pytest.mark.parametrize("n", [0, -3, 2.5, True])
 def test_invalid_n_raises_value_error(data, n):
     ctx = StrategyContext(data=data, index=4)
 
@@ -304,3 +304,29 @@ def test_example_from_the_issue_creates_the_right_orders(data):
     summary = [(o.side, o.size, o.limit, o.bar) for o in ctx.open_orders]
     assert summary == [("buy", 100, None, 4), ("buy", 100, 150.0, 4), ("sell", 50, 170.0, 4)]
     assert ctx.position == 0
+
+
+# --- NumPy numbers (from review) -----------------------------------------
+
+
+def test_buy_accepts_numbers_computed_from_history(data):
+    ctx = StrategyContext(data=data, index=4)
+    closes = ctx.history("close", 5)
+
+    size = (closes > 101).sum()  # np.int64(3): closes 102, 103 and 104
+    order = ctx.buy(size, limit=np.float32(150.0))
+
+    assert (order.size, order.limit) == (3, 150.0)
+
+
+def test_history_accepts_a_numpy_whole_number(data):
+    ctx = StrategyContext(data=data, index=4)
+
+    np.testing.assert_array_equal(ctx.history("close", np.int64(3)), [102.0, 103.0, 104.0])
+
+
+def test_cancelling_none_raises_value_error(data):
+    ctx = StrategyContext(data=data, index=4)
+
+    with pytest.raises(ValueError):
+        ctx.cancel(None)
