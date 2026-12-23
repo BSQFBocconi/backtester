@@ -1,4 +1,4 @@
-from bsqf_backtester import Commission
+from bsqf_backtester import Commission, Slippage
 import pytest
 
 
@@ -74,4 +74,36 @@ def test_invalid_cost():
         Commission().cost(size=1, price=-1)
         
         
-        
+def test_zero_slippage():
+    assert Slippage().apply("buy", 50) == 50
+    assert Slippage().apply("sell", 20) == 20
+    assert Slippage().apply("sell", 1292) == 1292
+
+@pytest.mark.parametrize("bps, price, expected", [
+    (1,  1,   1.0001),     # 1 * (1 + 0.0001)
+    (1,  10,  10.001),
+    (1,  100, 100.01),
+    (1,  29,  29.0029),
+    (10, 100, 100.10),     # example from the issue: buying at 100 fills at 100.10
+])
+def test_buy(bps, price, expected):
+    assert Slippage(bps).apply("buy", price=price) == pytest.approx(expected)
+
+@pytest.mark.parametrize("bps, price, expected", [
+    (1,  1,   0.9999),     # 1 * (1 - 0.0001)
+    (1,  10,  9.999),
+    (1,  100, 99.99),
+    (1,  29,  28.9971),
+    (10, 100, 99.90),
+])
+def test_sell(bps, price, expected):
+    assert Slippage(bps).apply("sell", price=price) == pytest.approx(expected)
+
+def test_invalid():
+    with pytest.raises(ValueError):
+        Slippage(bps=-1).apply("buy", 50)
+    with pytest.raises(ValueError):
+        Slippage(bps=1).apply("buy", -1)
+    with pytest.raises(ValueError):
+        Slippage(bps=1).apply("buyyy", 50)
+    
