@@ -122,7 +122,7 @@ Modules live in `src/bsqf_backtester/` (`data`, `strategy`, `execution`, `portfo
 
 - [x] CSV / Parquet data loader with schema validation
 - [x] `Strategy` base class and strategy context (`history`, `position`, `buy`, `sell`)
-- [ ] Simulated broker with market orders, filled at next bar open
+- [x] Simulated broker with market orders, filled at next bar open
 - [x] Commission and slippage models
 - [ ] Portfolio accounting (cash, positions, equity curve, trades)
 - [ ] Performance metrics
