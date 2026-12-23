@@ -8,5 +8,10 @@ or positions; that is the portfolio's job.
 from .costs import Commission, Slippage
 from .fill import Rejection, Fill
 from .broker import Broker
+from .order import Order
 
-__all__ = ["Commission", "Slippage", "Rejection", "Fill", "Broker"]
+__all__ = ["Commission", "Slippage", "Rejection", "Fill", "Broker", "Order"]
+
+
+
+
