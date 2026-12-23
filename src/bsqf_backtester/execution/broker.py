@@ -43,27 +43,34 @@ class Broker:
         open_orders = []
         rejected = []
 
-        for order in orders: 
-             
-            if index <= order.bar: 
+        # A row of a DataFrame holds NumPy numbers (np.float64). Convert them to
+        # plain floats, as Order does, so NumPy types don't spread to the
+        # fills and from there to the portfolio.
+        open_price = float(bar["open"])
+        high = float(bar["high"])
+        low = float(bar["low"])
+
+        for order in orders:
+
+            if index <= order.bar:
                 raise ValueError(f"order placed on bar {order.bar} cannot fill on bar {index}: "
             "orders fill at the earliest on the next bar"
-            )   
+            )
 
             if order.limit is None:
-                base_price = bar["open"]
-            else: # limit order 
-                limit_price = order.limit 
-                base_price = None 
-                if order.side == "buy": # buy limit order 
-                    if bar["open"] <= limit_price:
-                        base_price = bar["open"]
-                    elif bar["low"] < limit_price:
-                        base_price = limit_price 
-                else: # sell limit order 
-                    if bar["open"] >= limit_price:
-                        base_price = bar["open"]
-                    elif bar["high"] > limit_price:
+                base_price = open_price
+            else: # limit order
+                limit_price = order.limit
+                base_price = None
+                if order.side == "buy": # buy limit order
+                    if open_price <= limit_price:
+                        base_price = open_price
+                    elif low < limit_price:
+                        base_price = limit_price
+                else: # sell limit order
+                    if open_price >= limit_price:
+                        base_price = open_price
+                    elif high > limit_price:
                         base_price = limit_price
 
             if base_price is None: 

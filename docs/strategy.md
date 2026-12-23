@@ -80,7 +80,7 @@ See [`examples/buy_sell.py`](../examples/buy_sell.py) for a complete example: `u
 
 ## Fill rules
 
-These rules are applied by the broker (a separate module, not built yet). With bar data we only know each bar's open, high, low and close, not the order in which prices happened inside the bar, so the rules take the most cautious reading:
+These rules are applied by the broker (see [Broker](execution.md#broker) for how the fill price, slippage, commission and trading rules fit together). With bar data we only know each bar's open, high, low and close, not the order in which prices happened inside the bar, so the rules take the most cautious reading:
 
 | Order | Filled on a bar when | Fill price |
 |---|---|---|

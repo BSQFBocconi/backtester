@@ -86,3 +86,100 @@ With 10 bps of slippage, an order at €100.00:
 **A limit order never fills worse than its limit.** If the price after slippage is past the limit (above it for a buy, below it for a sell), the fill price is capped at the limit. `Slippage` does not know about order types, so this cap is applied by the broker, not by `apply`.
 
 Slippage that depends on order size or volume (e.g. larger orders slipping more), and capping the order size at a fraction of the bar's volume, are not supported.
+
+## Broker
+
+`Broker` fills orders. On each bar it decides **whether** each open order fills, **at what price** and **at what cost**. It does not hold cash or positions, which are the portfolio's job. It is given the current cash and position only to apply the [trading rules](#trading-rules). Import it from the package:
+
+    from bsqf_backtester import Broker, Commission, Slippage
+
+### Usage
+
+    broker = Broker(commission=Commission(bps=5, fixed=1), slippage=Slippage(bps=10))
+
+    fills, open_orders, rejected = broker.execute(
+        orders,          # open orders from earlier bars, oldest first
+        bar=df.iloc[t],  # the current bar
+        index=t,
+        cash=cash,
+        position=position,
+    )
+
+`Broker()` with no arguments uses `Commission()` and `Slippage()`, which cost nothing: a market order then fills exactly at the open with no fee.
+
+See [`examples/broker.py`](../examples/broker.py) for a complete example, bar by bar: a market fill, a limit order that waits, and a rejection. Run it with `uv run python examples/broker.py`.
+
+### Arguments and units
+
+| argument     | of          | unit                    | description                                                                |
+| ------------ | ----------- | ----------------------- | -------------------------------------------------------------------------- |
+| `commission` | `Broker()`  | a `Commission`          | fee charged on each fill. Default `Commission()`, which charges nothing.   |
+| `slippage`   | `Broker()`  | a `Slippage`            | price moved against the trader. Default `Slippage()`, which does nothing.  |
+| `orders`     | `execute()` | list of `Order`         | open orders from earlier bars, oldest first. The list is not modified.     |
+| `bar`        | `execute()` | prices, in currency     | the current bar. Needs `open`, `high` and `low` (e.g. a row of the data). |
+| `index`      | `execute()` | bar number (an integer) | position of the bar in the data, 0 for the first bar.                      |
+| `cash`       | `execute()` | currency                | cash available, in the same currency as the prices.                        |
+| `position`   | `execute()` | shares                  | shares held.                                                               |
+
+**No look-ahead:** an order placed on bar `t` fills at the earliest on bar `t + 1`. If an order's `bar` is `>= index`, `execute` raises `ValueError`. That would be a bug in the engine, not in the strategy.
+
+### What it returns
+
+`execute` returns three lists:
+
+- `fills`: one `Fill` per executed order, in the order they happened;
+- `open_orders`: the limit orders that did not fill on this bar, unchanged, ready to be passed in again on the next bar;
+- `rejected`: one `Rejection` per order refused by the trading rules. Rejected orders are not in `open_orders`: they are gone.
+
+A `Fill` (in `bsqf_backtester`) cannot be changed after it's created:
+
+| field        | unit           | meaning                                                                  |
+| ------------ | -------------- | ------------------------------------------------------------------------ |
+| `order`      | an `Order`     | the order that was filled                                                |
+| `bar`        | bar number     | the bar the order was filled on                                          |
+| `side`       | —              | `"buy"` or `"sell"`, same as `order.side`                                |
+| `size`       | shares         | always the full `order.size` (no partial fills)                          |
+| `price`      | currency/share | fill price after slippage and the limit cap                              |
+| `commission` | currency       | fee charged on this fill, from `Commission.cost(size, price)`            |
+
+A `Rejection` has `order`, `bar`, `price` (the price per share the order would have filled at) and `reason`, one of:
+
+| reason                                | when                                                     |
+| ------------------------------------- | -------------------------------------------------------- |
+| `"not enough cash"`                   | a buy costs more than the cash: `size * price + commission > cash` |
+| `"not enough shares"`                 | a sell is larger than the position: `size > position`    |
+| `"not enough cash after commissions"` | a sell's commission would push cash below zero           |
+
+### Fill price, step by step
+
+For each order, oldest first:
+
+1. **Does it fill, and at what base price?** A market order always fills at the bar's open. A limit order follows the [fill rules](strategy.md#fill-rules): a buy at L fills at the open if `open <= L`, otherwise at L if `low < L`; a sell at L fills at the open if `open >= L`, otherwise at L if `high > L`. If the low or high only touches L, the order does not fill and stays in `open_orders`.
+2. **Slippage:** `price = slippage.apply(side, base_price)`.
+3. **Limit cap:** a limit buy pays at most L (`min(price, L)`), a limit sell receives at least L (`max(price, L)`). See [Limit orders](#limit-orders).
+4. **Commission:** `commission.cost(size, price)`, on the price after steps 2 and 3.
+
+Then the trading rules are checked. Cash and position are updated after each fill, before the next order is checked, so:
+
+- of two buys on the same bar, the second can be rejected because the first used the cash;
+- a sell placed after a buy can use the shares that buy just bought (a sell placed before it can't).
+
+These running cash and position values stay inside `execute`: they are not returned. Applying the fills to cash, positions and the trade log is the portfolio's job.
+
+### Worked example
+
+`Commission(bps=5, fixed=1)` and `Slippage(bps=10)`, on a bar with open 100, high 102 and low 98.5. Each order is for 100 shares, placed on the bar before, with plenty of cash and shares unless stated:
+
+| order                          | base price         | after slippage | fill price | commission          |
+| ------------------------------ | ------------------ | -------------- | ---------- | ------------------- |
+| market buy                     | 100 (open)         | 100.10         | **100.10** | 5.005 + 1 = 6.005   |
+| limit buy at 99                | 99 (low below 99)  | 99.099         | **99.00** (capped)  | 4.95 + 1 = 5.95 |
+| limit buy at 101               | 100 (open ≤ 101)   | 100.10         | **100.10** | 6.005               |
+| limit buy at 100.05            | 100 (open ≤ 100.05)| 100.10         | **100.05** (capped) | 5.0025 + 1 = 6.0025 |
+| limit buy at 98.5              | low only touches   | —              | not filled, stays open | — |
+| limit sell at 102              | high only touches  | —              | not filled, stays open | — |
+| market buy, cash 10,000        | 100 (open)         | 100.10         | rejected: 10,010 + 6.005 > 10,000, `"not enough cash"` | — |
+
+These rows are tested in [`tests/test_broker.py`](../tests/test_broker.py).
+
+Stop orders, orders that expire automatically, partial fills, capping the size at the bar's volume and more than one instrument are not supported.

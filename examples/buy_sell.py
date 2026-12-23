@@ -1,9 +1,9 @@
 """How a strategy places, sees and cancels orders.
 
-The engine and the broker don't exist yet, so this script plays the engine's
-part by hand: it goes through the bars one at a time and carries the open
-orders from one bar to the next. No order is ever filled here, because
-filling orders is the broker's job (a later issue).
+The engine doesn't exist yet, so this script plays the engine's part by hand:
+it goes through the bars one at a time and carries the open orders from one
+bar to the next. No order is ever filled here, because filling orders is the
+broker's job: see examples/broker.py for that.
 
 Run it with:  uv run python examples/buy_sell.py
 """
@@ -64,5 +64,6 @@ for index in range(len(data)):
         kind = "market" if order.limit is None else f"limit {order.limit}"
         print(f"    order {order.id}: {order.side} {order.size} shares, {kind}, placed on bar {order.bar}")
 
-# With a real broker, the market order would be filled at bar 1's open and
-# leave the list. Here it stays, because nothing fills orders yet.
+# With the broker, the market order would be filled at bar 1's open and leave
+# the list. Here it stays, because this script doesn't call the broker
+# (examples/broker.py does).
